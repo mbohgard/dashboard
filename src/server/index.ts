@@ -93,6 +93,8 @@ const fetcher = (service: ServicesUnion, forceWait = false) => {
     : service
         .get()
         .then((data) => {
+          // A skipped update leaves both the client and server cache intact.
+          if (data === null) return;
           emit({
             ...(data as ServiceResponse),
             error: formatError("error" in data ? data.error : undefined),

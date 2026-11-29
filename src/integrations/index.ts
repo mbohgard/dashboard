@@ -38,8 +38,8 @@ type Services = typeof services;
 export type ServicesUnion = ValueOf<Services>;
 export type ServiceName = keyof Services;
 
-type ServiceReturn<N extends ServiceName> = Awaited<
-  ReturnType<Services[N]["get"]>
+type ServiceReturn<N extends ServiceName> = NonNullable<
+  Awaited<ReturnType<Services[N]["get"]>>
 >;
 export type Data<N extends ServiceName> = ServiceReturn<N>["data"];
 // @ts-ignore
