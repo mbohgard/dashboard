@@ -43,8 +43,7 @@ export const RightTabGroup: React.FC = () => {
           [labels.food, <Food />, "tab-food"],
           [labels.sonos, <Sonos />, "tab-sonos"],
         ]}
-        // defaultSelected={isPlaying ? labels.sonos : labels.calendar}
-        defaultSelected={labels.sonos}
+        defaultSelected={isPlaying ? labels.sonos : labels.calendar}
         resetDelay={15000}
       />
     </Container>
