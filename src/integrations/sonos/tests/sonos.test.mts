@@ -20,6 +20,7 @@ let failSubscription = false;
 let rejectRenewal = false;
 let subscriptionTimeout = "Second-1800";
 let topologyOffline = false;
+let commandFault: { action: string; code: number } | undefined;
 let blockPosition: Promise<void> | undefined;
 const subscriptions = new Map<
   string,
@@ -97,6 +98,14 @@ const createSpeaker = async (speaker: string) => {
     const header = String(req.headers.soapaction).replaceAll('"', "");
     const [service, action] = header.split("#") as [string, string];
     calls.push({ speaker, action, body });
+    if (commandFault?.action === action) {
+      res
+        .writeHead(500, { "Content-Type": "text/xml" })
+        .end(
+          `<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><s:Fault><faultcode>s:Client</faultcode><faultstring>UPnPError</faultstring><detail><UPnPError xmlns="urn:schemas-upnp-org:control-1-0"><errorCode>${commandFault.code}</errorCode></UPnPError></detail></s:Fault></s:Body></s:Envelope>`,
+        );
+      return;
+    }
     if (topologyOffline && action === "GetZoneGroupState") {
       res.writeHead(503).end("Offline");
       return;
@@ -239,6 +248,67 @@ await test("direct Sonos integration", async (t) => {
         await service.listener({ roomName: "living", action: "pause" });
         assert.equal(calls.at(-1)!.speaker, "kitchen");
         coordinator = "living";
+      },
+    );
+    await t.test(
+      "skipping past a queue boundary is a no-op without retries",
+      async () => {
+        const service = await fresh();
+        try {
+          for (const action of ["next", "previous"] as const) {
+            const soapAction = action === "next" ? "Next" : "Previous";
+            commandFault = { action: soapAction, code: 711 };
+            const before = calls.filter(
+              (call) => call.action === soapAction,
+            ).length;
+            assert.equal(
+              await service.listener({ roomName: "kitchen", action }),
+              false,
+            );
+            assert.equal(
+              calls.filter((call) => call.action === soapAction).length,
+              before + 1,
+            );
+          }
+        } finally {
+          commandFault = undefined;
+        }
+      },
+    );
+    await t.test(
+      "other skip errors and 711 from other operations remain errors",
+      async () => {
+        const service = await fresh();
+        try {
+          for (const action of ["next", "previous"] as const) {
+            commandFault = {
+              action: action === "next" ? "Next" : "Previous",
+              code: 701,
+            };
+            await assert.rejects(
+              service.listener({ roomName: "kitchen", action }),
+              /<errorCode>701<\/errorCode>/,
+            );
+          }
+          for (const [action, soapAction] of [
+            ["play", "Play"],
+            ["pause", "Pause"],
+            ["volume", "SetVolume"],
+          ] as const) {
+            commandFault = { action: soapAction, code: 711 };
+            await assert.rejects(
+              service.listener({ roomName: "kitchen", action, volume: "25" }),
+              /<errorCode>711<\/errorCode>/,
+            );
+          }
+          commandFault = { action: "GetZoneGroupState", code: 711 };
+          await assert.rejects(
+            service.listener({ roomName: "kitchen", action: "next" }),
+            /<errorCode>711<\/errorCode>/,
+          );
+        } finally {
+          commandFault = undefined;
+        }
       },
     );
     await t.test(

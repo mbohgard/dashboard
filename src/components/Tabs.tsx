@@ -77,12 +77,16 @@ export const Tabs: React.FC<TabsProps> = ({
 }) => {
   const content = useRef<HTMLDivElement | null>(null);
 
-  const getInitialState = () =>
+  const defaultIndex =
     defaultSelected
-      ? (items?.findIndex(([label]) => defaultSelected === label) ?? 0)
+      ? Math.max(0, items?.findIndex(([label]) => defaultSelected === label) ?? 0)
       : 0;
 
-  const [selected, setSelected] = useState(getInitialState);
+  const [selected, setSelected] = useState(defaultIndex);
+
+  useEffect(() => {
+    setSelected(defaultIndex);
+  }, [defaultIndex]);
 
   const translate = useCallback((ix: number) => {
     const el = content.current;
@@ -97,7 +101,7 @@ export const Tabs: React.FC<TabsProps> = ({
 
   useIsIdle(
     () => {
-      setSelected(getInitialState());
+      setSelected(defaultIndex);
     },
     { timeout: resetDelay }
   );

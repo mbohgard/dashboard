@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React from "react";
 import styled, { css } from "styled-components";
 
 import { useConfig, useIsPlaying } from "../stores";
@@ -24,10 +24,6 @@ export const Container = styled.div<{ isPlaying: boolean }>`
 export const RightTabGroup: React.FC = () => {
   const config = useConfig();
   const isPlaying = useIsPlaying();
-
-  useEffect(() => {
-    if (isPlaying) document.getElementById("tab-sonos")?.click();
-  }, [isPlaying]);
 
   const labels = {
     calendar: config.calendar?.label ?? "Calendar",

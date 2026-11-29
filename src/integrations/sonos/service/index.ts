@@ -368,8 +368,23 @@ const execute = async ({ roomName, action, volume }: SonosEmit) => {
     (member) => member.ZoneName === roomName,
   );
   if (!group || !member) throw new Error(`Sonos room not found: ${roomName}`);
-  if (action !== "volume")
-    return withTimeout(speakers.get(group.Coordinator)!.device[action]());
+  if (action !== "volume") {
+    try {
+      return await withTimeout(
+        speakers.get(group.Coordinator)!.device[action](),
+      );
+    } catch (error) {
+      // Sonos reports 711 when a skip has no valid target, such as at a queue
+      // boundary. Treat that as a no-op; listener() still refreshes the state.
+      if (
+        (action === "next" || action === "previous") &&
+        error instanceof Error &&
+        /<errorCode>\s*711\s*<\/errorCode>/.test(error.message)
+      )
+        return false;
+      throw error;
+    }
+  }
 
   const value = volume ?? "+0";
   if (!/^[+-]?\d+$/.test(value)) throw new Error("Invalid Sonos volume");
